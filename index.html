@@ -460,7 +460,15 @@
       // 1. Пошук шапки
       for (let r = 0; r < Math.min(rowCount, 25); r++) {
         const row = matrix[r] || [];
-        const rowText = row.map(cell => cell?.text || '').filter(Boolean).join(' ').trim();
+        // Унікальні непорожні значення рядка (захист від дублювання тексту в об'єднаних комірках ExcelJS)
+        const uniqueTexts = [];
+        for (const cell of row) {
+          const t = (cell?.text || '').trim();
+          if (t && uniqueTexts[uniqueTexts.length - 1] !== t) {
+            uniqueTexts.push(t);
+          }
+        }
+        const rowText = uniqueTexts.join(' ').trim();
 
         if (!foundRoute && /маршрут[ау]?\s*№?\s*\d+/i.test(rowText)) {
           const m = rowText.match(/(маршрут[ау]?\s*№?\s*[0-9а-яіїєґ\-]+)/i);
