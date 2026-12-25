@@ -5,335 +5,179 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Конвертер зведених графіків</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- ExcelJS для ідеального читання та запису .xlsx із точними кольорами заливки (argb) -->
+  <!-- ExcelJS для точного читання та запису кольорів заливки (.xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-  <!-- SheetJS (xlsx-js-style) для читання старих бінарних .xls файлів -->
-  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- SheetJS як запасний варіант для старих файлів .xls -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    body {
-      font-family: 'Inter', sans-serif;
-      background-color: #f3f4f6;
-    }
-
-    /* Стилі для точного відображення карток графіків на екрані та при друці */
-    .schedule-card {
-      background: #ffffff;
-      color: #000000;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      border-radius: 6px;
-      padding: 16px;
-      transition: box-shadow 0.15s ease;
-    }
-    .schedule-card:hover {
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-    }
-
-    .schedule-table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-      line-height: 1.2;
-    }
-    .schedule-table td,
-    .schedule-table th {
-      border: 1px solid #000000;
-      padding: 3px 4px;
+    body { font-family: 'Inter', sans-serif; }
+    .schedule-table th, .schedule-table td {
+      border: 1px solid #1f2937;
+      padding: 2px 4px;
       text-align: center;
-      vertical-align: middle;
-      font-size: 11.5px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .schedule-table .title-cell {
-      border-top: 1px solid #000000;
-      border-left: 1px solid #000000;
-      border-right: 1px solid #000000;
-      border-bottom: none;
-      text-align: center;
-      font-weight: 700;
-      font-size: 14px;
-      padding: 6px 4px 2px 4px;
-    }
-    .schedule-table .subtitle-cell {
-      border-left: 1px solid #000000;
-      border-right: 1px solid #000000;
-      border-top: none;
-      border-bottom: none;
-      text-align: left;
-      font-size: 10.5px;
-      text-decoration: underline;
-      padding: 2px 6px;
-    }
-    .schedule-table .graph-num-cell {
-      border-left: 1px solid #000000;
-      border-right: 1px solid #000000;
-      border-top: none;
-      border-bottom: 1px solid #000000;
-      text-align: left;
-      font-weight: 700;
-      font-size: 13px;
-      text-decoration: underline;
-      padding: 2px 6px 4px 6px;
-    }
-    .schedule-table .stop-header {
-      font-weight: 700;
-      font-style: italic;
-      font-size: 11px;
-      background-color: #ffffff;
-      white-space: normal;
-      word-break: break-word;
-      padding: 4px 2px;
-    }
-    .schedule-table .departure-cell,
-    .schedule-table .arrival-cell {
-      border: 1px solid #000000;
-      text-align: left;
-      font-weight: 700;
       font-size: 12px;
-      text-decoration: underline;
-      padding: 3px 6px;
+      line-height: 1.25;
+      white-space: nowrap;
     }
-    .schedule-table .time-cell {
+    .schedule-table td.align-left-row {
+      text-align: left !important;
+      padding-left: 6px;
+    }
+    .schedule-table td.time-cell {
       cursor: pointer;
-      transition: filter 0.1s ease;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .schedule-table .time-cell:hover {
-      filter: brightness(0.95);
+    .schedule-table td.time-cell:hover {
+      box-shadow: inset 0 0 0 2px #2563eb;
     }
-
-    /* Налаштування шрифту для карток */
-    .font-calibri {
-      font-family: Calibri, 'Segoe UI', Arial, sans-serif;
-    }
-    .font-arial {
-      font-family: Arial, Helvetica, sans-serif;
-    }
-
-    /* Драг-енд-дроп підсвічування */
-    .dropzone-active {
-      border-color: #2563eb !important;
-      background-color: #eff6ff !important;
-    }
-
-    /* Стилі для друку на A4 зі збереженням кольорів заливки */
     @media print {
-      @page {
-        size: A4 portrait;
-        margin: 10mm;
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; padding: 0 !important; }
+      .print-grid {
+        display: block !important;
       }
-      body {
-        background: #ffffff !important;
-        margin: 0;
-        padding: 0;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-      .no-print {
-        display: none !important;
-      }
-      #cardsContainer {
-        display: grid !important;
-        grid-template-columns: repeat(2, 1fr) !important;
+      .pair-row {
+        display: flex !important;
         gap: 12px !important;
-        padding: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin-bottom: 16px !important;
       }
       .schedule-card {
         box-shadow: none !important;
-        border-radius: 0 !important;
+        border: none !important;
         padding: 0 !important;
-        break-inside: avoid;
-        page-break-inside: avoid;
-        margin-bottom: 12px;
-      }
-      .schedule-table td,
-      .schedule-table th {
-        font-size: 10px !important;
-        padding: 2px 3px !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
+        flex: 1 1 50%;
       }
     }
   </style>
 </head>
-<body class="min-h-screen text-slate-800">
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <!-- Сповіщення (Toast) -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 no-print"></div>
 
-  <!-- Повідомлення (замість alert) -->
-  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 no-print"></div>
+  <div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Шапка -->
+    <header class="no-print mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Конвертер зведених графіків</h1>
+        <p class="text-sm text-slate-600 mt-1">
+          Перетворює зведені відомості (`.xlsx` / `.xls`) у готові картки графіків зі збереженням кольорів виділення.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btnDemo" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
+          Завантажити демо-дані
+        </button>
+      </div>
+    </header>
 
-  <!-- Верхня панель -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
+    <!-- Зони завантаження файлів -->
+    <section class="no-print grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <!-- Робочі дні -->
+      <div id="dropWeekday" class="bg-white border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-5 text-center transition cursor-pointer">
+        <input id="inputWeekday" type="file" accept=".xlsx,.xls" class="hidden" />
+        <div class="text-blue-600 font-semibold text-base mb-1">1. Зведений графік — Робочі дні</div>
+        <p class="text-xs text-slate-500 mb-3">Перетягни файл сюди або натисни для вибору (.xlsx рекомендовано для кольорів)</p>
+        <div id="weekdayFileLabel" class="text-xs font-medium text-slate-700">Файл не обрано</div>
+      </div>
+
+      <!-- Вихідні дні -->
+      <div id="dropWeekend" class="bg-white border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-2xl p-5 text-center transition cursor-pointer relative">
+        <input id="inputWeekend" type="file" accept=".xlsx,.xls" class="hidden" />
+        <button id="btnClearWeekend" type="button" class="hidden absolute top-3 right-3 text-xs px-2 py-1 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-700 transition">
+          Очистити
+        </button>
+        <div class="text-emerald-600 font-semibold text-base mb-1">2. Зведений графік — Вихідні дні (необов'язково)</div>
+        <p class="text-xs text-slate-500 mb-3">Якщо завантажити, картки стануть поруч: Робочі ліворуч, Вихідні праворуч</p>
+        <div id="weekendFileLabel" class="text-xs font-medium text-slate-700">Файл не обрано</div>
+      </div>
+    </section>
+
+    <!-- Попередження для .xls -->
+    <div id="xlsWarning" class="no-print hidden mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+      <strong>Увага:</strong> завантажено старий формат <code>.xls</code>. У ньому браузер не завжди може прочитати кольори заливки. Щоб усі жовті та бірюзові виділення перенеслися точно, перезбережи файл у Google Таблицях або Excel як <strong><code>.xlsx</code></strong>.
+    </div>
+
+    <!-- Панель редагування та експорту -->
+    <section id="controlsPanel" class="no-print hidden bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mb-6 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Назва маршруту</label>
+          <input id="routeTitleInput" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <h1 class="text-xl font-bold text-slate-900 leading-tight">Конвертер зведених графіків</h1>
-          <p class="text-xs text-slate-500">Перенесення точних кольорів заливки з Excel (.xlsx / .xls) у картки графіків</p>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Підзаголовок (Робочі)</label>
+          <input id="subtitleInput" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Підзаголовок (Вихідні)</label>
+          <input id="subtitleWeekendInput" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Якщо додано вихідний графік" />
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btnDemo" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium transition cursor-pointer">
-          <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Завантажити демо-дані (приклад Маршруту №4)
-        </button>
-      </div>
-    </div>
-  </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <!-- Палітра ручного виділення -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-600">Колір кліку по часу:</span>
+          <button data-color="#FFFF00" class="palette-btn px-3 py-1.5 rounded-xl text-xs font-semibold border-2 border-blue-600 bg-[#FFFF00] text-slate-900 shadow-sm">
+            Жовтий
+          </button>
+          <button data-color="#00FFFF" class="palette-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-[#00FFFF] text-slate-900">
+            Бірюзовий
+          </button>
+          <button data-color="NONE" class="palette-btn px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 bg-white text-slate-700">
+            Зняти виділення
+          </button>
+          <span id="highlightStats" class="text-xs text-slate-500 ml-2"></span>
+        </div>
 
-    <!-- Зона завантаження файлу -->
-    <section class="no-print">
-      <div id="dropzone" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center transition cursor-pointer hover:border-blue-400 hover:bg-slate-50">
-        <input id="fileInput" type="file" accept=".xls,.xlsx" class="hidden" />
-        <div class="mx-auto w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
-          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-        </div>
-        <h2 class="text-base font-semibold text-slate-800 mb-1">Перетягніть Excel-файл сюди</h2>
-        <p class="text-sm text-slate-500 mb-4">Підтримуються файли зведеної відомості формату <strong>.xlsx</strong> (рекомендовано, ExcelJS) та <strong>.xls</strong> (SheetJS)</p>
-        <button id="btnSelectFile" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium shadow-sm transition cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          Вибрати Excel-файл (.xlsx / .xls)
-        </button>
-        <p id="fileNameLabel" class="mt-3 text-xs text-slate-400"></p>
-      </div>
-    </section>
-
-    <!-- Панель налаштувань та експорту -->
-    <section id="controlsPanel" class="hidden no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-        <div class="md:col-span-3">
-          <label for="inputRouteTitle" class="block text-xs font-semibold text-slate-600 mb-1">Назва маршруту</label>
-          <input id="inputRouteTitle" type="text" placeholder="Маршрут №4" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
-        </div>
-        <div class="md:col-span-5">
-          <label for="inputSubtitle" class="block text-xs font-semibold text-slate-600 mb-1">Підпис (сезон / день тижня / дата)</label>
-          <input id="inputSubtitle" type="text" placeholder="Сезон: Літній; День тижня: Робочі. Від 04.12.2026 р." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500" />
-        </div>
-        <div class="md:col-span-2">
-          <label for="selectFont" class="block text-xs font-semibold text-slate-600 mb-1">Шрифт таблиць</label>
-          <select id="selectFont" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="Calibri" selected>Calibri</option>
-            <option value="Arial">Arial</option>
+        <!-- Експорт та друк -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="exportLayout" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+            <option value="sideBySide">В Excel: усі поруч на одному аркуші</option>
+            <option value="separateSheets">В Excel: окремий аркуш на графік/пару</option>
           </select>
-        </div>
-        <div class="md:col-span-2">
-          <label for="selectExportMode" class="block text-xs font-semibold text-slate-600 mb-1">Режим експорту Excel</label>
-          <select id="selectExportMode" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <option value="separate" selected>На окремих аркушах</option>
-            <option value="single">На одному аркуші в рядок</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="space-y-2">
-          <div id="statsSummary" class="text-sm text-slate-600"></div>
-          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-            <span class="font-medium">Колір для кліку:</span>
-            <button type="button" id="btnColorYellow" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-amber-400 bg-[#FFFF00] text-slate-900 font-semibold ring-2 ring-blue-500 ring-offset-1 cursor-pointer transition">
-              Жовтий
-            </button>
-            <button type="button" id="btnColorCyan" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-cyan-500 bg-[#00FFFF] text-slate-900 font-semibold cursor-pointer transition hover:opacity-90">
-              Бірюзовий
-            </button>
-          </div>
-          <p class="text-xs text-slate-400">Підказка: клікніть на будь-яку клітинку з часом, щоб застосувати обраний колір або зняти виділення.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button id="btnPrint" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
+          <button id="btnExportExcel" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+            Завантажити Excel (.xlsx)
+          </button>
+          <button id="btnPrint" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold shadow-sm transition">
             Друк (A4)
           </button>
-          <button id="btnExportExcel" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm transition cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Завантажити всі графіки в Excel (.xlsx)
-          </button>
         </div>
       </div>
     </section>
 
-    <!-- Контейнер для карток графіків -->
-    <section id="cardsContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-6"></section>
-
-  </main>
+    <!-- Контейнер карток графіків -->
+    <main id="previewContainer" class="print-grid space-y-6"></main>
+  </div>
 
   <script>
-    // Стандартна палітра indexed-кольорів Excel для старих .xls файлів
-    const EXCEL_INDEXED_COLORS = {
-      0: '#000000', 1: '#FFFFFF', 2: '#FF0000', 3: '#00FF00', 4: '#0000FF', 5: '#FFFF00',
-      6: '#FF00FF', 7: '#00FFFF', 8: '#000000', 9: '#FFFFFF', 10: '#FF0000', 11: '#00FF00',
-      12: '#0000FF', 13: '#FFFF00', 14: '#FF00FF', 15: '#00FFFF', 16: '#800000', 17: '#008000',
-      18: '#000080', 19: '#808000', 20: '#800080', 21: '#008080', 22: '#C0C0C0', 23: '#808080',
-      24: '#9999FF', 25: '#993366', 26: '#FFFFCC', 27: '#CCFFFF', 28: '#660066', 29: '#FF8080',
-      30: '#0066CC', 31: '#CCCCFF', 32: '#000080', 33: '#FF00FF', 34: '#FFFF00', 35: '#00FFFF',
-      36: '#800080', 37: '#800000', 38: '#008080', 39: '#0000FF', 40: '#00CCFF', 41: '#CCFFFF',
-      42: '#CCFFCC', 43: '#FFFF99', 44: '#99CCFF', 45: '#FF99CC', 46: '#CC99FF', 47: '#FFCC99',
-      48: '#3366FF', 49: '#33CCCC', 50: '#99CC00', 51: '#FFCC00', 52: '#FF9900', 53: '#FF6600',
-      54: '#666699', 55: '#969696', 56: '#003366', 57: '#339966', 58: '#003300', 59: '#333300',
-      60: '#993300', 61: '#993366', 62: '#333399', 63: '#333333'
-    };
-
-    // Базова таблиця theme-кольорів Office для перетворення theme -> hex
-    const OFFICE_THEME_COLORS = [
-      '#FFFFFF', '#000000', '#EEECE1', '#1F497D', '#4F81BD',
-      '#C0504D', '#9BBB59', '#8064A2', '#4BACC6', '#F79646'
-    ];
-
-    // Глобальний стан додатку
+    // Глобальний стан
     const state = {
       routeTitle: '',
       subtitle: '',
-      fontFamily: 'Calibri',
-      exportMode: 'separate',
-      activeBrushColor: '#FFFF00',
-      // Кожен графік: { num, departureTime, departureStop, arrivalTime, stops: [], rows: [[{ time, bgColor, isBold }]] }
-      schedules: []
+      subtitleWeekend: '',
+      schedules: [],
+      weekendSchedules: [],
+      activeColor: '#FFFF00'
     };
 
-    // Посилання на DOM-елементи
-    const dropzone = document.getElementById('dropzone');
-    const fileInput = document.getElementById('fileInput');
-    const btnSelectFile = document.getElementById('btnSelectFile');
-    const btnDemo = document.getElementById('btnDemo');
-    const fileNameLabel = document.getElementById('fileNameLabel');
-    const controlsPanel = document.getElementById('controlsPanel');
-    const inputRouteTitle = document.getElementById('inputRouteTitle');
-    const inputSubtitle = document.getElementById('inputSubtitle');
-    const selectFont = document.getElementById('selectFont');
-    const selectExportMode = document.getElementById('selectExportMode');
-    const statsSummary = document.getElementById('statsSummary');
-    const cardsContainer = document.getElementById('cardsContainer');
-    const btnExportExcel = document.getElementById('btnExportExcel');
-    const btnPrint = document.getElementById('btnPrint');
-    const btnColorYellow = document.getElementById('btnColorYellow');
-    const btnColorCyan = document.getElementById('btnColorCyan');
+    // Сповіщення Toast
     function showToast(message, type = 'info') {
       const container = document.getElementById('toastContainer');
       if (!container) return;
+      const el = document.createElement('div');
       const colors = {
         success: 'bg-emerald-600 text-white',
         error: 'bg-red-600 text-white',
+        warning: 'bg-amber-500 text-white',
         info: 'bg-slate-800 text-white'
       };
-      const el = document.createElement('div');
-      el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium transition-opacity duration-300`;
+      el.className = `px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info} transition-opacity`;
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => {
@@ -342,213 +186,245 @@
       }, 3200);
     }
     window.showToast = showToast;
-    function normalizeHexColor(raw) {
-      if (!raw) return null;
-      let hex = String(raw).trim().toUpperCase().replace(/^#/, '');
-      if (hex.length === 8) hex = hex.substring(2); // Відкидаємо альфа-канал (FF...)
-      if (!/^[0-9A-F]{6}$/.test(hex)) return null;
-      // Ігноруємо чисто білий та фон за замовчуванням
-      if (hex === 'FFFFFF' || hex === '000000' || hex === 'FFFDFD') return null;
-      return '#' + hex;
-    }
 
-    // Застосування tint до hex-кольору (як в Excel)
-    function applyTint(hexColor, tint) {
-      if (!tint || tint === 0) return hexColor;
-      const clean = hexColor.replace('#', '');
-      let r = parseInt(clean.substring(0, 2), 16);
-      let g = parseInt(clean.substring(2, 4), 16);
-      let b = parseInt(clean.substring(4, 6), 16);
-
-      if (tint > 0) {
-        r = Math.round(r + (255 - r) * tint);
-        g = Math.round(g + (255 - g) * tint);
-        b = Math.round(b + (255 - b) * tint);
-      } else {
-        r = Math.round(r * (1 + tint));
-        g = Math.round(g * (1 + tint));
-        b = Math.round(b * (1 + tint));
+    // Нормалізація кольору заливки з ExcelJS
+    function normalizeHexColor(colorObj) {
+      if (!colorObj) return null;
+      if (colorObj.argb && typeof colorObj.argb === 'string') {
+        const argb = colorObj.argb.toUpperCase();
+        const hex = argb.length === 8 ? '#' + argb.slice(2) : (argb.length === 6 ? '#' + argb : null);
+        if (hex && hex !== '#FFFFFF' && hex !== '#000000' && hex !== '#00000000') return hex;
       }
-      r = Math.max(0, Math.min(255, r));
-      g = Math.max(0, Math.min(255, g));
-      b = Math.max(0, Math.min(255, b));
-      return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0').toUpperCase()).join('');
-    }
-
-    // Отримання точного bgColor із клітинки ExcelJS (.xlsx)
-    function extractExcelJsColor(cell) {
-      if (!cell || !cell.fill) return null;
-      const fill = cell.fill;
-      if (fill.type !== 'pattern' || !fill.pattern || fill.pattern === 'none') return null;
-      const fg = fill.fgColor;
-      if (!fg) return null;
-
-      if (fg.argb) {
-        return normalizeHexColor(fg.argb);
+      // Мапа індексованих кольорів Excel (часто використовується в .xlsx з Google Таблиць / старого Excel)
+      if (colorObj.indexed !== undefined) {
+        const indexedMap = {
+          5: '#FFFF00', 6: '#FF00FF', 7: '#00FFFF',
+          10: '#FF0000', 11: '#00FF00', 12: '#0000FF',
+          13: '#FFFF00', 14: '#FF00FF', 15: '#00FFFF',
+          17: '#008000', 19: '#808000', 22: '#C0C0C0',
+          23: '#808080', 26: '#FFFF99', 27: '#00FFFF',
+          34: '#FFFF99', 41: '#CCFFFF', 42: '#CCFFCC',
+          43: '#FFFF99', 44: '#99CCFF', 50: '#99CC00',
+          51: '#FFCC00', 52: '#FF9900', 53: '#FF6600',
+          57: '#33CCCC'
+        };
+        if (indexedMap[colorObj.indexed]) return indexedMap[colorObj.indexed];
       }
-      if (fg.theme !== undefined && OFFICE_THEME_COLORS[fg.theme]) {
-        const base = OFFICE_THEME_COLORS[fg.theme];
-        return normalizeHexColor(applyTint(base, fg.tint || 0));
-      }
-      if (fg.indexed !== undefined && EXCEL_INDEXED_COLORS[fg.indexed]) {
-        return normalizeHexColor(EXCEL_INDEXED_COLORS[fg.indexed]);
+      // Стандартні теми Excel
+      if (colorObj.theme !== undefined) {
+        const themeMap = {
+          4: '#4472C4', 5: '#ED7D31', 6: '#A5A5A5',
+          7: '#FFC000', 8: '#5B9BD5', 9: '#70AD47'
+        };
+        return themeMap[colorObj.theme] || null;
       }
       return null;
     }
 
-    // Отримання точного bgColor із клітинки SheetJS (.xls)
-    function extractSheetJsColor(cell) {
-      if (!cell || !cell.s || !cell.s.fill) return null;
-      const fill = cell.s.fill;
-      if (!fill.patternType || fill.patternType === 'none') return null;
-      const fg = fill.fgColor || fill.bgColor;
-      if (!fg) return null;
-
-      if (fg.rgb) {
-        return normalizeHexColor(fg.rgb);
-      }
-      if (fg.indexed !== undefined && EXCEL_INDEXED_COLORS[fg.indexed]) {
-        return normalizeHexColor(EXCEL_INDEXED_COLORS[fg.indexed]);
-      }
-      if (fg.theme !== undefined && OFFICE_THEME_COLORS[fg.theme]) {
-        const base = OFFICE_THEME_COLORS[fg.theme];
-        return normalizeHexColor(applyTint(base, fg.tint || 0));
-      }
-      return null;
-    }
-
-    // Форматування часу зі значення ExcelJS або SheetJS у 'ГГ:ХХ'
-    function formatTimeValue(val) {
-      if (val === null || val === undefined || val === '') return '';
-
-      // Якщо Date (ExcelJS часто повертає час як Date 1899-12-30...)
+    // Форматування значення комірки у текст часу (HH:MM) або рядок
+    function formatCellValue(val) {
+      if (val === null || val === undefined) return '';
       if (val instanceof Date) {
-        const h = val.getUTCHours();
-        const m = val.getUTCMinutes();
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        const h = String(val.getUTCHours()).padStart(2, '0');
+        const m = String(val.getUTCMinutes()).padStart(2, '0');
+        return `${h}:${m}`;
       }
-
-      // Якщо число (частка доби Excel)
-      if (typeof val === 'number') {
-        const totalMinutes = Math.round((val % 1) * 24 * 60);
-        const h = Math.floor(totalMinutes / 60) % 24;
-        const m = totalMinutes % 60;
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      if (typeof val === 'object') {
+        if (val.result !== undefined) return formatCellValue(val.result);
+        if (Array.isArray(val.richText)) return val.richText.map(r => r.text).join('').trim();
+        if (val.text !== undefined) return String(val.text).trim();
+        return '';
       }
-
-      // Якщо текст
+      if (typeof val === 'number' && val >= 0 && val < 1) {
+        const totalMin = Math.round(val * 24 * 60);
+        const h = String(Math.floor(totalMin / 60) % 24).padStart(2, '0');
+        const m = String(totalMin % 60).padStart(2, '0');
+        return `${h}:${m}`;
+      }
       const str = String(val).trim();
-      const match = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-      if (match) {
-        return `${match[1].padStart(2, '0')}:${match[2]}`;
+      const timeMatch = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (timeMatch) {
+        return `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
       }
       return str;
     }
 
-    // Універсальний парсер зведеної матриці (1-базові або 0-базові рядки)
+    function isTimeString(str) {
+      return /^\d{2}:\d{2}$/.test(str);
+    }
+
+    // Зчитування .xlsx через ExcelJS (з точними кольорами)
+    async function readXlsxToMatrix(arrayBuffer) {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(arrayBuffer);
+      const ws = workbook.worksheets[0];
+      if (!ws) throw new Error('Аркуш не знайдено');
+
+      const matrix = [];
+      const rowCount = ws.rowCount;
+      const colCount = ws.columnCount;
+
+      for (let r = 1; r <= rowCount; r++) {
+        const row = ws.getRow(r);
+        const rowArr = [];
+        for (let c = 1; c <= colCount; c++) {
+          const cell = row.getCell(c);
+          const text = formatCellValue(cell.value);
+          const fill = cell.fill;
+          let bgColor = null;
+          if (fill && (fill.type === 'pattern' || fill.fgColor || fill.bgColor) && fill.pattern !== 'none') {
+            bgColor = normalizeHexColor(fill.fgColor) || normalizeHexColor(fill.bgColor);
+          }
+          const isBold = Boolean(cell.font && cell.font.bold);
+          rowArr.push({
+            text,
+            time: isTimeString(text) ? text : '',
+            bgColor,
+            isBold
+          });
+        }
+        matrix.push(rowArr);
+      }
+      return matrix;
+    }
+
+    // Запасне зчитування .xls через SheetJS
+    function readXlsToMatrix(arrayBuffer) {
+      const wb = XLSX.read(arrayBuffer, { type: 'array', cellStyles: true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+      return raw.map(row =>
+        row.map(v => {
+          const text = formatCellValue(v);
+          return { text, time: isTimeString(text) ? text : '', bgColor: null, isBold: false };
+        })
+      );
+    }
+
+    // Дедуплікація тексту об'єднаних комірок у рядку
+    function uniqueRowText(row) {
+      if (!row) return '';
+      const seen = new Set();
+      const parts = [];
+      for (const cell of row) {
+        const t = (cell?.text || '').trim();
+        if (t && !seen.has(t)) {
+          seen.add(t);
+          parts.push(t);
+        }
+      }
+      return parts.join(' ').trim();
+    }
+
+    // Парсер зведеної відомості
     function parseSummaryMatrix(matrix) {
-      // matrix[r][c] = { text, time, bgColor, isBold }
-      const rowCount = matrix.length;
-      if (rowCount === 0) throw new Error('Аркуш порожній.');
+      let routeTitle = 'Маршрут';
+      let subtitle = '';
+      let headerRowIdx = -1;
+      let departureRowIdx = -1;
+      let arrivalRowIdx = -1;
 
-      let foundRoute = '';
-      let foundSeason = '';
-      let foundDate = '';
-      let headerRow = -1;
-      let departureRow = -1;
+      // 1. Знаходимо шапку, рядок "Виїзд" та рядок з номерами графіків
+      for (let r = 0; r < Math.min(20, matrix.length); r++) {
+        const rowText = uniqueRowText(matrix[r]);
+        const lower = rowText.toLowerCase();
 
-      // 1. Пошук шапки
-      for (let r = 0; r < Math.min(rowCount, 25); r++) {
-        const row = matrix[r] || [];
-        // Унікальні непорожні значення рядка (захист від дублювання тексту в об'єднаних комірках ExcelJS)
-        const uniqueTexts = [];
-        for (const cell of row) {
-          const t = (cell?.text || '').trim();
-          if (t && uniqueTexts[uniqueTexts.length - 1] !== t) {
-            uniqueTexts.push(t);
-          }
+        if (lower.includes('маршрут') && routeTitle === 'Маршрут') {
+          const m = rowText.match(/маршрут[у]?\s*№?\s*([0-9а-яa-z\-]+)/i);
+          routeTitle = m ? `Маршрут № ${m[1]}` : rowText;
         }
-        const rowText = uniqueTexts.join(' ').trim();
-
-        if (!foundRoute && /маршрут[ау]?\s*№?\s*\d+/i.test(rowText)) {
-          const m = rowText.match(/(маршрут[ау]?\s*№?\s*[0-9а-яіїєґ\-]+)/i);
-          if (m) {
-            foundRoute = m[1].replace(/маршруту/i, 'Маршрут').replace(/маршрут/i, 'Маршрут');
-          }
+        if ((lower.includes('сезон') || lower.includes('день тижня')) && !subtitle) {
+          subtitle = rowText;
         }
-
-        if (!foundDate && /від\s+\d{1,2}\.\d{1,2}\.\d{2,4}/i.test(rowText)) {
-          const dMatch = rowText.match(/від\s+(\d{1,2}\.\d{1,2}\.\d{2,4}\s*р?\.?)/i);
-          if (dMatch) foundDate = dMatch[1].trim();
-        }
-
-        if (!foundSeason && /сезон\s*:/i.test(rowText)) {
-          foundSeason = rowText;
-        }
-
-        const firstColText = (row[0]?.text || '').toLowerCase();
-        if (departureRow === -1 && firstColText.includes('виїзд')) {
-          departureRow = r;
-          if (headerRow === -1 && r > 0) headerRow = r - 1;
+        if (lower.startsWith('виїзд') || lower.includes(' виїзд')) {
+          departureRowIdx = r;
+          headerRowIdx = r - 1;
+          break;
         }
       }
 
-      if (departureRow === -1 || headerRow === -1) {
-        throw new Error('Не вдалося знайти рядок "Виїзд" або номери графіків у перших 25 рядках.');
-      }
-
-      let finalSubtitle = foundSeason || 'Сезон: Літній; День тижня: Робочі.';
-      if (foundDate && !finalSubtitle.toLowerCase().includes('від ')) {
-        finalSubtitle += (finalSubtitle.endsWith('.') ? ' ' : '. ') + `Від ${foundDate}`;
+      if (departureRowIdx === -1) {
+        throw new Error('Не знайдено рядок «Виїзд» у таблиці');
       }
 
       // 2. Визначаємо стовпці графіків
       const graphColumns = [];
-      const hRow = matrix[headerRow] || [];
-      const dRow = matrix[departureRow] || [];
+      const hRow = matrix[headerRowIdx] || [];
+      const dRow = matrix[departureRowIdx] || [];
 
       for (let c = 1; c < hRow.length; c++) {
-        const val = (hRow[c]?.text || '').trim();
-        if (val && /^\d+[а-яА-Яa-zA-Z\-]*$/.test(val)) {
-          graphColumns.push({
-            col: c,
-            num: val,
-            departureTime: dRow[c]?.time || ''
-          });
+        const num = (hRow[c]?.text || '').trim();
+        const depTime = dRow[c]?.time || (dRow[c]?.text || '').trim();
+        if (num && /^\d+$/.test(num)) {
+          graphColumns.push({ col: c, num, departureTime: isTimeString(depTime) ? depTime : '' });
         }
       }
 
       if (graphColumns.length === 0) {
-        throw new Error('Не знайдено жодного стовпця з номером графіка.');
+        throw new Error('Не вдалося визначити номери графіків над рядком «Виїзд»');
       }
 
-      // 3. Повторювані блоки зупинок (обороти) нижче рядка "Виїзд"
+      // 3. Розбираємо блоки зупинок (розділені порожніми рядками), зупиняємось на "Заїзд"
       const blocks = [];
       let currentBlock = [];
 
-      for (let r = departureRow + 1; r < rowCount; r++) {
-        const stopName = (matrix[r]?.[0]?.text || '').trim();
-        if (stopName) {
-          currentBlock.push({ row: r, stop: stopName });
-        } else if (currentBlock.length > 0) {
-          blocks.push(currentBlock);
-          currentBlock = [];
+      for (let r = departureRowIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r] || [];
+        const firstColText = (row[0]?.text || '').trim();
+        const lowerFirst = firstColText.toLowerCase();
+
+        if (lowerFirst.includes('заїзд')) {
+          arrivalRowIdx = r;
+          if (currentBlock.length) {
+            blocks.push(currentBlock);
+            currentBlock = [];
+          }
+          break;
+        }
+
+        const hasAnyData = firstColText || graphColumns.some(gc => (row[gc.col]?.text || '').trim());
+        if (!hasAnyData) {
+          if (currentBlock.length) {
+            blocks.push(currentBlock);
+            currentBlock = [];
+          }
+          continue;
+        }
+
+        if (firstColText) {
+          currentBlock.push({ row: r, stop: firstColText });
         }
       }
-      if (currentBlock.length > 0) blocks.push(currentBlock);
+      if (currentBlock.length) blocks.push(currentBlock);
 
       if (blocks.length === 0) {
-        throw new Error('Не знайдено блоків із зупинками нижче рядка "Виїзд".');
+        throw new Error('Не знайдено жодного блоку зупинок після рядка «Виїзд»');
       }
 
       const stops = blocks[0].map(item => item.stop);
+      const aRow = arrivalRowIdx !== -1 ? (matrix[arrivalRowIdx] || []) : null;
 
       // 4. Формуємо окремі графіки зі збереженням точних кольорів
       const schedules = graphColumns.map(gc => {
+        // Карта виділених часів для цього графіка прямо зі зведеної таблиці: час -> { bgColor, isBold }
+        const highlightedTimes = new Map();
+        for (const block of blocks) {
+          for (const blockItem of block) {
+            const cellData = matrix[blockItem.row]?.[gc.col];
+            if (cellData && cellData.time && cellData.bgColor) {
+              highlightedTimes.set(cellData.time, {
+                bgColor: cellData.bgColor,
+                isBold: true
+              });
+            }
+          }
+        }
+
         const rows = [];
         let firstNonEmptyStop = '';
         let firstNonEmptyTime = '';
         let lastNonEmptyTime = '';
+        const explicitArrivalTime = aRow ? (aRow[gc.col]?.time || '') : '';
 
         for (const block of blocks) {
           const tripRow = [];
@@ -562,7 +438,8 @@
             }
             const cellData = matrix[blockItem.row]?.[gc.col] || { time: '', bgColor: null, isBold: false };
             const timeText = cellData.time || '';
-            const bgColor = timeText ? cellData.bgColor : null;
+            const matchedHighlight = timeText ? highlightedTimes.get(timeText) : null;
+            const bgColor = timeText ? (cellData.bgColor || matchedHighlight?.bgColor || null) : null;
             const isBold = timeText ? (cellData.isBold || !!bgColor) : false;
 
             if (timeText) {
@@ -584,603 +461,441 @@
           num: gc.num,
           departureTime: gc.departureTime || firstNonEmptyTime || '—',
           departureStop: firstNonEmptyStop || stops[0] || '',
-          arrivalTime: lastNonEmptyTime || '—',
+          arrivalTime: explicitArrivalTime || lastNonEmptyTime || '—',
           stops,
           rows
         };
       });
 
-      return {
-        routeTitle: foundRoute || 'Маршрут №4',
-        subtitle: finalSubtitle,
-        schedules
-      };
+      return { routeTitle, subtitle, schedules };
     }
 
-    // Читання .xlsx через ExcelJS (ідеальне збереження кольорів argb/theme/indexed)
-    async function parseXlsxWithExcelJS(arrayBuffer) {
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(arrayBuffer);
-      const worksheet = workbook.worksheets[0];
-      if (!worksheet) throw new Error('Файл не містить жодного аркуша.');
-
-      const maxRow = worksheet.rowCount;
-      const maxCol = worksheet.columnCount;
-      const matrix = [];
-
-      for (let r = 1; r <= maxRow; r++) {
-        const rowObj = worksheet.getRow(r);
-        const rowArr = [];
-        for (let c = 1; c <= maxCol; c++) {
-          const cell = rowObj.getCell(c);
-          let rawVal = cell.value;
-
-          // Якщо формула або richText — дістаємо фінальне значення
-          if (rawVal && typeof rawVal === 'object' && !(rawVal instanceof Date)) {
-            if (rawVal.result !== undefined) {
-              rawVal = rawVal.result;
-            } else if (rawVal.richText) {
-              rawVal = rawVal.richText.map(rt => rt.text).join('');
-            } else if (rawVal.text !== undefined) {
-              rawVal = rawVal.text;
-            }
-          }
-
-          const text = rawVal !== null && rawVal !== undefined ? String(rawVal).trim() : '';
-          const time = formatTimeValue(rawVal);
-          const bgColor = extractExcelJsColor(cell);
-          const isBold = !!(cell.font && cell.font.bold);
-
-          rowArr.push({ text, time, bgColor, isBold });
-        }
-        matrix.push(rowArr);
-      }
-
-      return parseSummaryMatrix(matrix);
-    }
-
-    // Читання .xls через SheetJS (xlsx-js-style) + таблиця indexed кольорів
-    function parseXlsWithSheetJS(arrayBuffer) {
-      const data = new Uint8Array(arrayBuffer);
-      const workbook = XLSX.read(data, {
-        type: 'array',
-        cellStyles: true,
-        cellNF: true,
-        cellText: true
-      });
-      const firstSheetName = workbook.SheetNames[0];
-      const ws = workbook.Sheets[firstSheetName];
-      if (!ws['!ref']) throw new Error('Аркуш порожній.');
-
-      const range = XLSX.utils.decode_range(ws['!ref']);
-      const matrix = [];
-
-      for (let r = range.s.r; r <= range.e.r; r++) {
-        const rowArr = [];
-        for (let c = range.s.c; c <= range.e.c; c++) {
-          const addr = XLSX.utils.encode_cell({ r, c });
-          const cell = ws[addr];
-          if (!cell) {
-            rowArr.push({ text: '', time: '', bgColor: null, isBold: false });
-            continue;
-          }
-          const rawVal = cell.v !== undefined ? cell.v : cell.w;
-          const text = cell.w !== undefined ? String(cell.w).trim() : (rawVal !== undefined ? String(rawVal).trim() : '');
-          const time = formatTimeValue(cell.t === 'n' ? cell.v : text);
-          const bgColor = extractSheetJsColor(cell);
-          const isBold = !!(cell.s && cell.s.font && cell.s.font.bold);
-
-          rowArr.push({ text, time, bgColor, isBold });
-        }
-        matrix.push(rowArr);
-      }
-
-      return parseSummaryMatrix(matrix);
-    }
-
-    // Обробка завантаженого файлу
-    async function handleFile(file) {
-      const notify = (msg, type) => {
-        if (typeof window.showToast === 'function') {
-          window.showToast(msg, type);
-        } else {
-          console[type === 'error' ? 'error' : 'log'](msg);
-        }
-      };
-
+    // Обробка завантаження файлу
+    async function handleFile(file, kind = 'weekday') {
       if (!file) return;
-      const ext = file.name.split('.').pop().toLowerCase();
-      if (!['xls', 'xlsx'].includes(ext)) {
-        notify('Будь ласка, виберіть файл формату .xls або .xlsx', 'error');
-        return;
-      }
+      const isXls = file.name.toLowerCase().endsWith('.xls') && !file.name.toLowerCase().endsWith('.xlsx');
+      document.getElementById('xlsWarning').classList.toggle('hidden', !isXls);
 
-      fileNameLabel.textContent = `Завантажено файл: ${file.name}`;
       try {
         const buffer = await file.arrayBuffer();
-        const parsed = ext === 'xlsx'
-          ? await parseXlsxWithExcelJS(buffer)
-          : parseXlsWithSheetJS(buffer);
+        const matrix = isXls ? readXlsToMatrix(buffer) : await readXlsxToMatrix(buffer);
+        const parsed = parseSummaryMatrix(matrix);
 
-        state.routeTitle = parsed.routeTitle;
-        state.subtitle = parsed.subtitle;
-        state.schedules = parsed.schedules;
+        if (kind === 'weekend') {
+          if (!state.routeTitle) state.routeTitle = parsed.routeTitle;
+          state.subtitleWeekend = parsed.subtitle;
+          state.weekendSchedules = parsed.schedules;
+          document.getElementById('weekendFileLabel').textContent = file.name;
+          document.getElementById('btnClearWeekend').classList.remove('hidden');
+        } else {
+          state.routeTitle = parsed.routeTitle;
+          state.subtitle = parsed.subtitle;
+          state.schedules = parsed.schedules;
+          document.getElementById('weekdayFileLabel').textContent = file.name;
+        }
 
         syncInputsAndRender();
-        const coloredCount = countColoredCells();
-        notify(`Оброблено ${state.schedules.length} графіків (перенесено ${coloredCount} кольорових клітинок)!`, 'success');
+        showToast(`Успішно завантажено: ${file.name} (${parsed.schedules.length} граф.)`, 'success');
       } catch (err) {
         console.error(err);
-        notify(`Помилка читання файлу: ${err.message}`, 'error');
+        showToast(`Помилка: ${err.message}`, 'error');
       }
     }
 
-    // Підрахунок кольорових клітинок
+    // Формування пар графіків (Робочі + Вихідні поруч)
+    function getSchedulePairs() {
+      const nums = new Set([
+        ...state.schedules.map(s => s.num),
+        ...state.weekendSchedules.map(s => s.num)
+      ]);
+      const sorted = Array.from(nums).sort((a, b) => Number(a) - Number(b));
+      return sorted.map(num => ({
+        num,
+        weekday: state.schedules.find(s => s.num === num) || null,
+        weekend: state.weekendSchedules.find(s => s.num === num) || null
+      }));
+    }
+
     function countColoredCells() {
       let count = 0;
-      state.schedules.forEach(s => {
-        s.rows.forEach(r => {
-          r.forEach(c => {
+      const all = [...state.schedules, ...state.weekendSchedules];
+      for (const s of all) {
+        for (const r of s.rows) {
+          for (const c of r) {
             if (c.bgColor) count++;
-          });
-        });
-      });
+          }
+        }
+      }
       return count;
     }
 
-    // Демо-дані на основі Маршруту №4 із реальними жовтими (#FFFF00) та бірюзовими (#00FFFF) клітинками
-    function loadDemoData() {
-      fileNameLabel.textContent = 'Активні демо-дані: приклад Маршруту №4 (з жовтими #FFFF00 та бірюзовими #00FFFF клітинками)';
-      state.routeTitle = 'Маршрут №4';
-      state.subtitle = 'Сезон: Літній; День тижня: Робочі. Від 04.12.2026 р.';
+    function syncInputsAndRender() {
+      const hasData = state.schedules.length > 0 || state.weekendSchedules.length > 0;
+      document.getElementById('controlsPanel').classList.toggle('hidden', !hasData);
+      document.getElementById('routeTitleInput').value = state.routeTitle;
+      document.getElementById('subtitleInput').value = state.subtitle;
+      document.getElementById('subtitleWeekendInput').value = state.subtitleWeekend;
+      renderPreview();
+    }
 
-      const stops = ['Кр', 'М.Груш.', 'М.Пр.', 'М.Пр.', 'М.Груш', 'Кр'];
-      const Y = '#FFFF00';
-      const C = '#00FFFF';
+    function buildCardElement(schedule, subtitleText, labelBadge, kind) {
+      const card = document.createElement('div');
+      card.className = 'schedule-card bg-white border border-slate-200 rounded-2xl p-4 shadow-sm overflow-x-auto';
 
-      const cell = (time, bgColor = null, isBold = false) => ({
-        time,
-        bgColor,
-        isBold: isBold || !!bgColor
+      const header = document.createElement('div');
+      header.className = 'text-center mb-2';
+      header.innerHTML = `
+        <div class="font-bold text-base">${state.routeTitle || 'Маршрут'} ${labelBadge ? `<span class="no-print text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 ml-1">${labelBadge}</span>` : ''}</div>
+        <div class="text-xs underline text-slate-700 mt-0.5">${subtitleText || ''}</div>
+        <div class="text-left font-bold underline text-sm mt-1">Графік ${schedule.num}</div>
+      `;
+      card.appendChild(header);
+
+      const table = document.createElement('table');
+      table.className = 'schedule-table w-full border-collapse';
+
+      const thead = document.createElement('thead');
+      const stopRow = document.createElement('tr');
+      schedule.stops.forEach(stop => {
+        const th = document.createElement('th');
+        th.className = 'font-bold italic bg-slate-50';
+        th.textContent = stop;
+        stopRow.appendChild(th);
+      });
+      thead.appendChild(stopRow);
+
+      const depRow = document.createElement('tr');
+      const depTd = document.createElement('td');
+      depTd.colSpan = schedule.stops.length;
+      depTd.className = 'align-left-row font-bold underline';
+      depTd.textContent = `Виїзд: ${schedule.departureTime}${schedule.departureStop ? ` (${schedule.departureStop})` : ''}`;
+      depRow.appendChild(depTd);
+      thead.appendChild(depRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      schedule.rows.forEach((row, rIdx) => {
+        const tr = document.createElement('tr');
+        row.forEach((cell, cIdx) => {
+          const td = document.createElement('td');
+          td.textContent = cell.time || '';
+          if (cell.time) {
+            td.className = 'time-cell';
+            if (cell.bgColor) td.style.backgroundColor = cell.bgColor;
+            if (cell.isBold) td.style.fontWeight = '700';
+            td.addEventListener('click', () => {
+              if (state.activeColor === 'NONE') {
+                cell.bgColor = null;
+                cell.isBold = false;
+              } else if (cell.bgColor && cell.bgColor.toUpperCase() === state.activeColor.toUpperCase()) {
+                cell.bgColor = null;
+                cell.isBold = false;
+              } else {
+                cell.bgColor = state.activeColor;
+                cell.isBold = true;
+              }
+              renderPreview();
+            });
+          }
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
       });
 
+      const arrRow = document.createElement('tr');
+      const arrTd = document.createElement('td');
+      arrTd.colSpan = schedule.stops.length;
+      arrTd.className = 'align-left-row font-bold underline';
+      arrTd.textContent = `Заїзд: ${schedule.arrivalTime}`;
+      arrRow.appendChild(arrTd);
+      tbody.appendChild(arrRow);
+
+      table.appendChild(tbody);
+      card.appendChild(table);
+      return card;
+    }
+
+    function renderPreview() {
+      const container = document.getElementById('previewContainer');
+      container.innerHTML = '';
+      const pairs = getSchedulePairs();
+      const hasWeekend = state.weekendSchedules.length > 0;
+
+      document.getElementById('highlightStats').textContent = `Виділено клітинок: ${countColoredCells()}`;
+
+      pairs.forEach(pair => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = hasWeekend
+          ? 'pair-row grid grid-cols-1 xl:grid-cols-2 gap-4'
+          : 'pair-row grid grid-cols-1 lg:grid-cols-2 gap-4';
+
+        if (pair.weekday) {
+          rowDiv.appendChild(buildCardElement(pair.weekday, state.subtitle, hasWeekend ? 'Робочі' : '', 'weekday'));
+        }
+        if (pair.weekend) {
+          rowDiv.appendChild(buildCardElement(pair.weekend, state.subtitleWeekend || state.subtitle, 'Вихідні', 'weekend'));
+        }
+        container.appendChild(rowDiv);
+      });
+    }
+
+    // Запис однієї картки у ExcelJS worksheet
+    function writeCardToSheet(ws, schedule, subtitleText, startCol) {
+      const colCount = schedule.stops.length;
+      const endCol = startCol + colCount - 1;
+      const thinBorder = {
+        top: { style: 'thin' }, left: { style: 'thin' },
+        bottom: { style: 'thin' }, right: { style: 'thin' }
+      };
+
+      // Рядок 1: Маршрут
+      ws.mergeCells(1, startCol, 1, endCol);
+      const r1 = ws.getCell(1, startCol);
+      r1.value = state.routeTitle || 'Маршрут';
+      r1.font = { name: 'Calibri', size: 12, bold: true };
+      r1.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      // Рядок 2: Сезон / дата
+      ws.mergeCells(2, startCol, 2, endCol);
+      const r2 = ws.getCell(2, startCol);
+      r2.value = subtitleText || '';
+      r2.font = { name: 'Calibri', size: 9, underline: true };
+      r2.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+
+      // Рядок 3: Графік №
+      ws.mergeCells(3, startCol, 3, endCol);
+      const r3 = ws.getCell(3, startCol);
+      r3.value = `Графік ${schedule.num}`;
+      r3.font = { name: 'Calibri', size: 11, bold: true, underline: true };
+      r3.alignment = { horizontal: 'left', vertical: 'middle' };
+
+      // Рядок 4: Зупинки
+      schedule.stops.forEach((stop, i) => {
+        const cell = ws.getCell(4, startCol + i);
+        cell.value = stop;
+        cell.font = { name: 'Calibri', size: 9, bold: true, italic: true };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.border = thinBorder;
+        ws.getColumn(startCol + i).width = Math.max(8, Math.min(12, stop.length + 2));
+      });
+      ws.getRow(4).height = 24;
+
+      // Рядок 5: Виїзд
+      ws.mergeCells(5, startCol, 5, endCol);
+      const r5 = ws.getCell(5, startCol);
+      r5.value = `Виїзд: ${schedule.departureTime}${schedule.departureStop ? ` (${schedule.departureStop})` : ''}`;
+      r5.font = { name: 'Calibri', size: 10, bold: true, underline: true };
+      r5.alignment = { horizontal: 'left', vertical: 'middle' };
+      for (let c = startCol; c <= endCol; c++) ws.getCell(5, c).border = thinBorder;
+
+      // Рядки рейсів
+      let curRow = 6;
+      schedule.rows.forEach(row => {
+        row.forEach((cellData, i) => {
+          const cell = ws.getCell(curRow, startCol + i);
+          cell.value = cellData.time || '';
+          cell.font = { name: 'Calibri', size: 9, bold: Boolean(cellData.isBold) };
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          cell.border = thinBorder;
+          if (cellData.bgColor) {
+            const hex = cellData.bgColor.replace('#', '').toUpperCase();
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FF' + hex }
+            };
+          }
+        });
+        curRow++;
+      });
+
+      // Рядок Заїзд
+      ws.mergeCells(curRow, startCol, curRow, endCol);
+      const rEnd = ws.getCell(curRow, startCol);
+      rEnd.value = `Заїзд: ${schedule.arrivalTime}`;
+      rEnd.font = { name: 'Calibri', size: 10, bold: true, underline: true };
+      rEnd.alignment = { horizontal: 'left', vertical: 'middle' };
+      for (let c = startCol; c <= endCol; c++) ws.getCell(curRow, c).border = thinBorder;
+    }
+
+    // Експорт у .xlsx
+    async function exportToExcel() {
+      const pairs = getSchedulePairs();
+      if (!pairs.length) {
+        showToast('Немає даних для експорту', 'warning');
+        return;
+      }
+
+      const mode = document.getElementById('exportLayout').value;
+      const workbook = new ExcelJS.Workbook();
+
+      if (mode === 'separateSheets') {
+        pairs.forEach(pair => {
+          const ws = workbook.addWorksheet(`Графік ${pair.num}`);
+          let col = 1;
+          if (pair.weekday) {
+            writeCardToSheet(ws, pair.weekday, state.subtitle, col);
+            col += pair.weekday.stops.length + 1;
+          }
+          if (pair.weekend) {
+            writeCardToSheet(ws, pair.weekend, state.subtitleWeekend || state.subtitle, col);
+          }
+        });
+      } else {
+        const ws = workbook.addWorksheet('Всі графіки');
+        let col = 1;
+        pairs.forEach(pair => {
+          if (pair.weekday) {
+            writeCardToSheet(ws, pair.weekday, state.subtitle, col);
+            col += pair.weekday.stops.length + 1;
+          }
+          if (pair.weekend) {
+            writeCardToSheet(ws, pair.weekend, state.subtitleWeekend || state.subtitle, col);
+            col += pair.weekend.stops.length + 1;
+          }
+        });
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(state.routeTitle || 'Графіки').replace(/[\\/:*?"<>|]/g, '_')}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Файл Excel успішно сформовано!', 'success');
+    }
+
+    // Демо-дані
+    function loadDemoData() {
+      state.routeTitle = 'Маршрут № 4';
+      state.subtitle = 'Сезон: Літній; День тижня: Робочі. Від 04.12.2026 р.';
+      state.subtitleWeekend = '';
+      state.weekendSchedules = [];
       state.schedules = [
         {
           num: '1',
           departureTime: '04:30',
           departureStop: 'М.Пр.',
           arrivalTime: '13:38',
-          stops,
+          stops: ['Кр', 'М. Груш.', 'М.Пр.', 'М.Пр.', 'М.Груш', 'Кр'],
           rows: [
-            [cell(''), cell(''), cell(''), cell('04:35'), cell('04:48'), cell('05:02')],
-            [cell('05:05'), cell('05:18'), cell('05:32'), cell('06:02'), cell('06:17'), cell('06:32')],
-            [cell('06:35'), cell('06:52'), cell('07:07'), cell('07:09'), cell('07:25'), cell('07:41')],
-            [cell('07:44'), cell('08:02'), cell('08:17'), cell('08:25', Y, true), cell('08:42'), cell('08:59')],
-            [cell('09:03'), cell('09:20'), cell('09:35', Y, true), cell('09:37'), cell('09:53'), cell('10:08')],
-            [cell('10:11'), cell('10:29'), cell('10:44'), cell('10:46'), cell('11:02'), cell('11:18')],
-            [cell('11:21'), cell('11:39'), cell('11:54'), cell('11:55'), cell('12:12'), cell('12:28')],
-            [cell('12:31'), cell('12:49'), cell('13:04', C, true), cell('13:06'), cell('13:22'), cell('13:38')]
-          ]
-        },
-        {
-          num: '2',
-          departureTime: '06:09',
-          departureStop: 'М.Пр.',
-          arrivalTime: '13:51',
-          stops,
-          rows: [
-            [cell(''), cell(''), cell(''), cell('06:15'), cell('06:31'), cell('06:47')],
-            [cell('06:51'), cell('07:09'), cell('07:24'), cell('07:27'), cell('07:43'), cell('07:58')],
-            [cell('08:01'), cell('08:19'), cell('08:34'), cell('08:36'), cell('08:52'), cell('09:08')],
-            [cell('09:11'), cell('09:29'), cell('09:44'), cell('09:46', Y, true), cell('10:02'), cell('10:18')],
-            [cell('10:21'), cell('10:39'), cell('10:54', Y, true), cell('10:59'), cell('11:15'), cell('11:31')],
-            [cell('11:34'), cell('11:51'), cell('12:06'), cell('12:09'), cell('12:25'), cell('12:41')],
-            [cell('12:44'), cell('13:02'), cell('13:17'), cell('13:19'), cell('13:35'), cell('13:51')]
-          ]
-        },
-        {
-          num: '3',
-          departureTime: '06:18',
-          departureStop: 'М.Пр.',
-          arrivalTime: '14:02',
-          stops,
-          rows: [
-            [cell(''), cell(''), cell(''), cell('06:24'), cell('06:39'), cell('06:55')],
-            [cell('06:58'), cell('07:16'), cell('07:31'), cell('07:33'), cell('07:49'), cell('08:05')],
-            [cell('08:07'), cell('08:25'), cell('08:40'), cell('08:42'), cell('08:58'), cell('09:15')],
-            [cell('09:18'), cell('09:36'), cell('09:51'), cell('09:55'), cell('10:11'), cell('10:27')],
-            [cell('10:32'), cell('10:50'), cell('11:05'), cell('11:06', Y, true), cell('11:22'), cell('11:39')],
-            [cell('11:41'), cell('11:59'), cell('12:14', Y, true), cell('12:17'), cell('12:33'), cell('12:49')],
-            [cell('12:54'), cell('13:12'), cell('13:27'), cell('13:29'), cell('13:46'), cell('14:02')]
-          ]
-        },
-        {
-          num: '4',
-          departureTime: '06:27',
-          departureStop: 'М.Пр.',
-          arrivalTime: '14:13',
-          stops,
-          rows: [
-            [cell(''), cell(''), cell(''), cell('06:33'), cell('06:49'), cell('07:05')],
-            [cell('07:08'), cell('07:26'), cell('07:41'), cell('07:43'), cell('07:59'), cell('08:15')],
-            [cell('08:18'), cell('08:36'), cell('08:51'), cell('08:52', Y, true), cell('09:08'), cell('09:25')],
-            [cell('09:28'), cell('09:46'), cell('10:01', Y, true), cell('10:05'), cell('10:21'), cell('10:38')],
-            [cell('10:43'), cell('11:01'), cell('11:16'), cell('11:17'), cell('11:33'), cell('11:50')],
-            [cell('11:53'), cell('12:11'), cell('12:26'), cell('12:30'), cell('12:46'), cell('13:02')],
-            [cell('13:05'), cell('13:23'), cell('13:38'), cell('13:40'), cell('13:57'), cell('14:13')]
-          ]
-        },
-        {
-          num: '5',
-          departureTime: '05:35',
-          departureStop: 'М.Пр.',
-          arrivalTime: '14:20',
-          stops,
-          rows: [
-            [cell(''), cell(''), cell(''), cell('05:41'), cell('05:57'), cell('06:13')],
-            [cell('06:16'), cell('06:33'), cell('06:48'), cell('06:49'), cell('07:05'), cell('07:21')],
-            [cell('07:24'), cell('07:42'), cell('07:57'), cell('08:00', Y, true), cell('08:17'), cell('08:33')],
-            [cell('08:35'), cell('08:53'), cell('09:08', Y, true), cell('09:11'), cell('09:27'), cell('09:43')],
-            [cell('09:46'), cell('10:04'), cell('10:19'), cell('10:20'), cell('10:36'), cell('10:52')],
-            [cell('10:55'), cell('11:12'), cell('11:27'), cell('11:28'), cell('11:44'), cell('12:00')],
-            [cell('12:03'), cell('12:21'), cell('12:36'), cell('12:40'), cell('12:56'), cell('13:12')],
-            [cell('13:15'), cell('13:32'), cell('13:47'), cell('13:48'), cell('14:04'), cell('14:20')]
-          ]
-        },
-        {
-          num: '6',
-          departureTime: '06:54',
-          departureStop: 'М.Пр.',
-          arrivalTime: '14:34',
-          stops,
-          rows: [
-            [cell(''), cell(''), cell(''), cell('07:00'), cell('07:16'), cell('07:32')],
-            [cell('07:35'), cell('07:53'), cell('08:08'), cell('08:09'), cell('08:25'), cell('08:42')],
-            [cell('08:45'), cell('09:03'), cell('09:18'), cell('09:21'), cell('09:37'), cell('09:53')],
-            [cell('09:58'), cell('10:16'), cell('10:31'), cell('10:32', Y, true), cell('10:48'), cell('11:04')],
-            [cell('11:07'), cell('11:25'), cell('11:40', Y, true), cell('11:42'), cell('11:58'), cell('12:14')],
-            [cell('12:17'), cell('12:35'), cell('12:50'), cell('12:52'), cell('13:08'), cell('13:24')],
-            [cell('13:27'), cell('13:45'), cell('14:00'), cell('14:02'), cell('14:18'), cell('14:34')]
+            [
+              { time: '', bgColor: null, isBold: false },
+              { time: '', bgColor: null, isBold: false },
+              { time: '', bgColor: null, isBold: false },
+              { time: '04:35', bgColor: null, isBold: false },
+              { time: '04:48', bgColor: null, isBold: false },
+              { time: '05:02', bgColor: null, isBold: false }
+            ],
+            [
+              { time: '05:05', bgColor: null, isBold: false },
+              { time: '05:18', bgColor: null, isBold: false },
+              { time: '05:32', bgColor: null, isBold: false },
+              { time: '06:02', bgColor: null, isBold: false },
+              { time: '06:17', bgColor: null, isBold: false },
+              { time: '06:32', bgColor: null, isBold: false }
+            ],
+            [
+              { time: '06:35', bgColor: null, isBold: false },
+              { time: '06:52', bgColor: null, isBold: false },
+              { time: '07:07', bgColor: null, isBold: false },
+              { time: '07:09', bgColor: null, isBold: false },
+              { time: '07:25', bgColor: null, isBold: false },
+              { time: '07:41', bgColor: null, isBold: false }
+            ],
+            [
+              { time: '07:44', bgColor: null, isBold: false },
+              { time: '08:02', bgColor: null, isBold: false },
+              { time: '08:17', bgColor: null, isBold: false },
+              { time: '08:25', bgColor: '#FFFF00', isBold: true },
+              { time: '08:42', bgColor: null, isBold: false },
+              { time: '08:59', bgColor: null, isBold: false }
+            ],
+            [
+              { time: '12:31', bgColor: null, isBold: false },
+              { time: '12:49', bgColor: null, isBold: false },
+              { time: '13:04', bgColor: '#00FFFF', isBold: true },
+              { time: '13:06', bgColor: null, isBold: false },
+              { time: '13:22', bgColor: null, isBold: false },
+              { time: '13:38', bgColor: null, isBold: false }
+            ]
           ]
         }
       ];
-
+      document.getElementById('weekdayFileLabel').textContent = 'Демо: Маршрут №4 (робочі)';
+      document.getElementById('weekendFileLabel').textContent = 'Файл не обрано';
+      document.getElementById('btnClearWeekend').classList.add('hidden');
+      document.getElementById('xlsWarning').classList.add('hidden');
       syncInputsAndRender();
-      showToast('Демо-дані Маршруту №4 з кольоровими клітинками завантажено!', 'success');
+      showToast('Демо-дані завантажено', 'info');
     }
 
-    function syncInputsAndRender() {
-      inputRouteTitle.value = state.routeTitle;
-      inputSubtitle.value = state.subtitle;
-      selectFont.value = state.fontFamily;
-      controlsPanel.classList.remove('hidden');
-      renderCards();
-    }
-
-    function escapeHtml(text) {
-      if (!text) return '';
-      return String(text)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    // Рендеринг карток графіків із точними кольорами заливки та кліком для ручного перемикання
-    function renderCards() {
-      const fontClass = state.fontFamily === 'Arial' ? 'font-arial' : 'font-calibri';
-      const coloredCount = countColoredCells();
-      statsSummary.innerHTML =
-        `Сформовано графіків: <strong class="text-slate-900">${state.schedules.length}</strong>` +
-        ` &bull; Зупинок в обороті: <strong class="text-slate-900">${state.schedules[0]?.stops.length || 0}</strong>` +
-        ` &bull; Кольорових клітинок: <strong class="text-slate-900">${coloredCount}</strong>`;
-
-      cardsContainer.innerHTML = '';
-
-      state.schedules.forEach((sched, sIdx) => {
-        const colCount = sched.stops.length;
-        const card = document.createElement('div');
-        card.className = `schedule-card ${fontClass}`;
-
-        let html = `<table class="schedule-table">`;
-        html += `<tr><td colspan="${colCount}" class="title-cell">${escapeHtml(state.routeTitle)}</td></tr>`;
-        html += `<tr><td colspan="${colCount}" class="subtitle-cell">${escapeHtml(state.subtitle)}</td></tr>`;
-        html += `<tr><td colspan="${colCount}" class="graph-num-cell">Графік ${escapeHtml(sched.num)}</td></tr>`;
-
-        html += `<tr>`;
-        sched.stops.forEach(stop => {
-          html += `<th class="stop-header">${escapeHtml(stop)}</th>`;
-        });
-        html += `</tr>`;
-
-        const depStopText = sched.departureStop ? ` (${sched.departureStop})` : '';
-        html += `<tr><td colspan="${colCount}" class="departure-cell">Виїзд: ${escapeHtml(sched.departureTime + depStopText)}</td></tr>`;
-
-        sched.rows.forEach((r, rIdx) => {
-          html += `<tr>`;
-          r.forEach((cell, cIdx) => {
-            const styles = [];
-            if (cell.bgColor) styles.push(`background-color: ${cell.bgColor}`);
-            if (cell.isBold) styles.push(`font-weight: 700`);
-            const styleAttr = styles.length > 0 ? `style="${styles.join('; ')}"` : '';
-            const interactiveClass = cell.time ? 'time-cell' : '';
-            html += `<td class="${interactiveClass}" ${styleAttr} data-s="${sIdx}" data-r="${rIdx}" data-c="${cIdx}" title="Клікніть, щоб увімкнути/зняти жовту заливку">${escapeHtml(cell.time)}</td>`;
-          });
-          html += `</tr>`;
-        });
-
-        html += `<tr><td colspan="${colCount}" class="arrival-cell">Заїзд: ${escapeHtml(sched.arrivalTime)}</td></tr>`;
-        html += `</table>`;
-
-        card.innerHTML = html;
-        cardsContainer.appendChild(card);
+    // Ініціалізація подій
+    function setupDropZone(zoneId, inputId, kind) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      zone.addEventListener('click', (e) => {
+        if (e.target.id === 'btnClearWeekend') return;
+        input.click();
       });
-
-      // Навішуємо клік для ручного перемикання обраного кольору (жовтий / бірюзовий)
-      cardsContainer.querySelectorAll('.time-cell').forEach(td => {
-        td.addEventListener('click', () => {
-          const sIdx = Number(td.dataset.s);
-          const rIdx = Number(td.dataset.r);
-          const cIdx = Number(td.dataset.c);
-          const cellObj = state.schedules[sIdx].rows[rIdx][cIdx];
-          if (!cellObj || !cellObj.time) return;
-
-          if (cellObj.bgColor === state.activeBrushColor) {
-            cellObj.bgColor = null;
-            cellObj.isBold = false;
-          } else {
-            cellObj.bgColor = state.activeBrushColor;
-            cellObj.isBold = true;
-          }
-          renderCards();
-        });
+      input.addEventListener('change', (e) => handleFile(e.target.files[0], kind));
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('border-blue-500', 'bg-blue-50');
+      });
+      zone.addEventListener('dragleave', () => {
+        zone.classList.remove('border-blue-500', 'bg-blue-50');
+      });
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('border-blue-500', 'bg-blue-50');
+        if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0], kind);
       });
     }
 
-    // Експорт в Excel (.xlsx) через ExcelJS зі збереженням точних кольорів заливки (argb)
-    async function exportToExcel() {
-      if (state.schedules.length === 0) {
-        showToast('Немає графіків для експорту.', 'error');
-        return;
-      }
+    setupDropZone('dropWeekday', 'inputWeekday', 'weekday');
+    setupDropZone('dropWeekend', 'inputWeekend', 'weekend');
 
-      const wb = new ExcelJS.Workbook();
-      const fontName = state.fontFamily || 'Calibri';
-
-      const thinBorder = {
-        top: { style: 'thin', color: { argb: 'FF000000' } },
-        bottom: { style: 'thin', color: { argb: 'FF000000' } },
-        left: { style: 'thin', color: { argb: 'FF000000' } },
-        right: { style: 'thin', color: { argb: 'FF000000' } }
-      };
-
-      // Допоміжна функція запису одного графіка на аркуш зі зміщенням startCol (1-базовий індекс)
-      function writeScheduleToWorksheet(ws, sched, startCol) {
-        const colCount = sched.stops.length;
-        const endCol = startCol + colCount - 1;
-        let r = 1;
-
-        // Рядок 1: Назва маршруту
-        ws.mergeCells(r, startCol, r, endCol);
-        const titleCell = ws.getCell(r, startCol);
-        titleCell.value = state.routeTitle;
-        titleCell.font = { name: fontName, size: 14, bold: true };
-        titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-        for (let c = startCol; c <= endCol; c++) {
-          ws.getCell(r, c).border = {
-            top: thinBorder.top,
-            left: c === startCol ? thinBorder.left : undefined,
-            right: c === endCol ? thinBorder.right : undefined
-          };
-        }
-        ws.getRow(r).height = 22;
-        r++;
-
-        // Рядок 2: Підзаголовок
-        ws.mergeCells(r, startCol, r, endCol);
-        const subCell = ws.getCell(r, startCol);
-        subCell.value = state.subtitle;
-        subCell.font = { name: fontName, size: 10, underline: true };
-        subCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-        for (let c = startCol; c <= endCol; c++) {
-          ws.getCell(r, c).border = {
-            left: c === startCol ? thinBorder.left : undefined,
-            right: c === endCol ? thinBorder.right : undefined
-          };
-        }
-        ws.getRow(r).height = 18;
-        r++;
-
-        // Рядок 3: Графік X
-        ws.mergeCells(r, startCol, r, endCol);
-        const numCell = ws.getCell(r, startCol);
-        numCell.value = `Графік ${sched.num}`;
-        numCell.font = { name: fontName, size: 12, bold: true, underline: true };
-        numCell.alignment = { horizontal: 'left', vertical: 'middle' };
-        for (let c = startCol; c <= endCol; c++) {
-          ws.getCell(r, c).border = {
-            left: c === startCol ? thinBorder.left : undefined,
-            right: c === endCol ? thinBorder.right : undefined,
-            bottom: thinBorder.bottom
-          };
-        }
-        ws.getRow(r).height = 20;
-        r++;
-
-        // Рядок 4: Зупинки
-        for (let i = 0; i < colCount; i++) {
-          const stopCell = ws.getCell(r, startCol + i);
-          stopCell.value = sched.stops[i];
-          stopCell.font = { name: fontName, size: 10, bold: true, italic: true };
-          stopCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-          stopCell.border = thinBorder;
-        }
-        ws.getRow(r).height = 26;
-        r++;
-
-        // Рядок 5: Виїзд
-        const depStopText = sched.departureStop ? ` (${sched.departureStop})` : '';
-        ws.mergeCells(r, startCol, r, endCol);
-        const depCell = ws.getCell(r, startCol);
-        depCell.value = `Виїзд: ${sched.departureTime}${depStopText}`;
-        depCell.font = { name: fontName, size: 11, bold: true, underline: true };
-        depCell.alignment = { horizontal: 'left', vertical: 'middle' };
-        for (let c = startCol; c <= endCol; c++) {
-          ws.getCell(r, c).border = thinBorder;
-        }
-        r++;
-
-        // Рядки рейсів зі збереженням точного bgColor та жирного шрифту
-        sched.rows.forEach(rowCells => {
-          for (let i = 0; i < colCount; i++) {
-            const item = rowCells[i] || { time: '', bgColor: null, isBold: false };
-            const timeCell = ws.getCell(r, startCol + i);
-            timeCell.value = item.time;
-            timeCell.numFmt = '@'; // Зберігаємо початкові нулі (09:28)
-            timeCell.font = {
-              name: fontName,
-              size: 10,
-              bold: !!item.isBold
-            };
-            timeCell.alignment = { horizontal: 'center', vertical: 'middle' };
-            timeCell.border = thinBorder;
-
-            if (item.bgColor) {
-              const argb = 'FF' + item.bgColor.replace('#', '').toUpperCase();
-              timeCell.fill = {
-                type: 'pattern',
-                pattern: 'solid',
-                fgColor: { argb }
-              };
-            }
-          }
-          r++;
-        });
-
-        // Останній рядок: Заїзд
-        ws.mergeCells(r, startCol, r, endCol);
-        const arrCell = ws.getCell(r, startCol);
-        arrCell.value = `Заїзд: ${sched.arrivalTime}`;
-        arrCell.font = { name: fontName, size: 11, bold: true, underline: true };
-        arrCell.alignment = { horizontal: 'left', vertical: 'middle' };
-        for (let c = startCol; c <= endCol; c++) {
-          ws.getCell(r, c).border = thinBorder;
-        }
-        r++;
-
-        // Ширина стовпців
-        for (let i = 0; i < colCount; i++) {
-          const col = ws.getColumn(startCol + i);
-          col.width = Math.max(9, (sched.stops[i]?.length || 6) + 2);
-        }
-      }
-
-      if (state.exportMode === 'separate') {
-        state.schedules.forEach(sched => {
-          const sheetName = `Графік ${sched.num}`.substring(0, 31);
-          const ws = wb.addWorksheet(sheetName);
-          writeScheduleToWorksheet(ws, sched, 1);
-        });
-      } else {
-        const ws = wb.addWorksheet('Всі графіки');
-        let currentCol = 1;
-        state.schedules.forEach(sched => {
-          writeScheduleToWorksheet(ws, sched, currentCol);
-          const gapCol = currentCol + sched.stops.length;
-          ws.getColumn(gapCol).width = 3;
-          currentCol = gapCol + 1;
-        });
-      }
-
-      const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const safeRoute = (state.routeTitle || 'Графіки').replace(/[\\/:*?"<>|]/g, '_');
-      a.href = url;
-      a.download = `${safeRoute}_картки.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast('Файл Excel із точними кольорами збережено!', 'success');
-    }
-
-    // Події інтерфейсу
-    btnSelectFile.addEventListener('click', (e) => {
+    document.getElementById('btnClearWeekend').addEventListener('click', (e) => {
       e.stopPropagation();
-      fileInput.click();
+      state.weekendSchedules = [];
+      state.subtitleWeekend = '';
+      document.getElementById('inputWeekend').value = '';
+      document.getElementById('weekendFileLabel').textContent = 'Файл не обрано';
+      e.target.classList.add('hidden');
+      syncInputsAndRender();
     });
 
-    dropzone.addEventListener('click', () => fileInput.click());
-
-    fileInput.addEventListener('change', (e) => {
-      if (e.target.files.length > 0) {
-        handleFile(e.target.files[0]);
-      }
-    });
-
-    ['dragenter', 'dragover'].forEach(evName => {
-      dropzone.addEventListener(evName, (e) => {
-        e.preventDefault();
-        dropzone.classList.add('dropzone-active');
-      });
-    });
-
-    ['dragleave', 'drop'].forEach(evName => {
-      dropzone.addEventListener(evName, (e) => {
-        e.preventDefault();
-        dropzone.classList.remove('dropzone-active');
-      });
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-      const files = e.dataTransfer.files;
-      if (files && files.length > 0) {
-        handleFile(files[0]);
-      }
-    });
-
-    btnDemo.addEventListener('click', loadDemoData);
-
-    inputRouteTitle.addEventListener('input', (e) => {
+    document.getElementById('routeTitleInput').addEventListener('input', (e) => {
       state.routeTitle = e.target.value;
-      renderCards();
+      renderPreview();
     });
-
-    inputSubtitle.addEventListener('input', (e) => {
+    document.getElementById('subtitleInput').addEventListener('input', (e) => {
       state.subtitle = e.target.value;
-      renderCards();
+      renderPreview();
+    });
+    document.getElementById('subtitleWeekendInput').addEventListener('input', (e) => {
+      state.subtitleWeekend = e.target.value;
+      renderPreview();
     });
 
-    selectFont.addEventListener('change', (e) => {
-      state.fontFamily = e.target.value;
-      renderCards();
+    document.querySelectorAll('.palette-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeColor = btn.dataset.color;
+        document.querySelectorAll('.palette-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-blue-600', 'shadow-sm');
+          b.classList.add('border', 'border-slate-300');
+        });
+        btn.classList.remove('border', 'border-slate-300');
+        btn.classList.add('border-2', 'border-blue-600', 'shadow-sm');
+      });
     });
 
-    selectExportMode.addEventListener('change', (e) => {
-      state.exportMode = e.target.value;
-    });
-
-    btnExportExcel.addEventListener('click', exportToExcel);
-    btnPrint.addEventListener('click', () => window.print());
-
-    function setActiveBrushColor(color) {
-      state.activeBrushColor = color;
-      if (color === '#FFFF00') {
-        btnColorYellow.classList.add('ring-2', 'ring-blue-500', 'ring-offset-1');
-        btnColorCyan.classList.remove('ring-2', 'ring-blue-500', 'ring-offset-1');
-      } else {
-        btnColorCyan.classList.add('ring-2', 'ring-blue-500', 'ring-offset-1');
-        btnColorYellow.classList.remove('ring-2', 'ring-blue-500', 'ring-offset-1');
-      }
-    }
-
-    btnColorYellow.addEventListener('click', () => setActiveBrushColor('#FFFF00'));
-    btnColorCyan.addEventListener('click', () => setActiveBrushColor('#00FFFF'));
+    document.getElementById('btnDemo').addEventListener('click', loadDemoData);
+    document.getElementById('btnExportExcel').addEventListener('click', exportToExcel);
+    document.getElementById('btnPrint').addEventListener('click', () => window.print());
   </script>
 </body>
 </html>
